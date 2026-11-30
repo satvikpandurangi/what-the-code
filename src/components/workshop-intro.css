@@ -1,0 +1,146 @@
+.workshop-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(18px, 3vw, 44px) clamp(24px, 6vw, 100px);
+  background: radial-gradient(
+    ellipse at 76% 45%,
+    #13254f 0%,
+    #0b1122 25%,
+    #050507 63%
+  );
+}
+.workshop-intro-top,
+.workshop-intro-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  color: #b3b9cb;
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  z-index: 2;
+}
+.workshop-intro-top a,
+.workshop-intro-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+}
+.workshop-intro-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.workshop-intro-brand img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+.workshop-intro-art {
+  position: absolute;
+  pointer-events: none;
+  inset: 10% 0 12% 47%;
+  display: grid;
+  align-items: center;
+  z-index: -1;
+}
+.workshop-intro-sculpture {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mask-image:
+    linear-gradient(to right, transparent, black 19%, black 94%, transparent),
+    linear-gradient(to bottom, transparent, black 9%, black 90%, transparent);
+  mask-composite: intersect;
+}
+.workshop-intro-copy {
+  position: relative;
+  align-self: center;
+  padding-block: 36px;
+}
+.workshop-intro-kicker {
+  color: #b9ef75;
+  font: 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.workshop-intro h1 {
+  font-size: clamp(66px, 10.6vw, 170px);
+  line-height: 0.92;
+  letter-spacing: -0.085em;
+  font-weight: 600;
+  margin: 26px 0;
+}
+.workshop-intro h1 > span {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.12em 0.045em 0;
+}
+.workshop-intro h1 > span > span {
+  display: block;
+}
+.workshop-intro h1 > span:nth-child(2) {
+  color: #75aaff;
+}
+.workshop-intro-copy > p:not(.workshop-intro-kicker) {
+  font-size: clamp(15px, 1.5vw, 22px);
+  color: #e2e6f1;
+}
+.workshop-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.workshop-intro-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+@media (max-width: 700px) {
+  .workshop-intro h1 {
+    font-size: clamp(51px, 13.2vw, 83px);
+  }
+  .workshop-intro-art {
+    position: relative;
+    inset: auto;
+    grid-row: 3;
+    min-height: 0;
+    z-index: 0;
+    margin: -8px -12px 16px;
+    transform: none !important;
+  }
+  .workshop-intro {
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .workshop-intro-sculpture {
+    max-height: 33svh;
+  }
+  .workshop-intro-footer {
+    grid-row: 4;
+  }
+  .workshop-intro-brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .workshop-intro-copy {
+    grid-row: 2;
+  }
+  .workshop-intro-copy {
+    padding-block: 32px;
+  }
+  .workshop-intro-top,
+  .workshop-intro-footer {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+}
+.workshop-intro {
+  z-index: 55;
+}

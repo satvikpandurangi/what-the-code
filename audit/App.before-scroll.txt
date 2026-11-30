@@ -1,0 +1,1857 @@
+import {
+  BuildSimulator,
+  DocumentEditor,
+  DesignBench,
+  BugHunt,
+  LaunchWalkthrough,
+  ConnectionGuide,
+  StitchLinks,
+} from "./components/EnhancedLabs";
+import { documents } from "./content/resources";
+import {
+  learning,
+  checkpointQuestions,
+  agentInstruction,
+  glossary,
+} from "./content/workshop";
+import {
+  LessonReader,
+  Checkpoint,
+  ProblemDiscovery,
+  AgentInstruction,
+  Notice,
+  ReadingProgress,
+} from "./components/Learning";
+import { PresentationDeck } from "./components/Presentation";
+import { Scene } from "./components/Scene";
+import {
+  copyText,
+  saveStored,
+  readStored,
+  useSaved,
+  isStringRecord,
+  notify,
+  useOverlayAccessibility,
+} from "./lib/browser";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  CircleHelp,
+  Command,
+  Copy,
+  Download,
+  FileText,
+  Lightbulb,
+  Menu,
+  MousePointer2,
+  Play,
+  Presentation,
+  RotateCcw,
+  Search,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+
+type Chapter = {
+  id: number;
+  label: string;
+  name: string;
+  act: string;
+  title: string;
+  summary: string;
+  topics: string[];
+  accent: string;
+  marker: string;
+};
+
+type EventItem = {
+  id: number;
+  title: string;
+  category: string;
+  date: string;
+  time: string;
+  location: string;
+  description: string;
+  color: string;
+};
+
+const logoPath = "/assets/images/ChatGPT_Image_Nov_30,_2026,_07_44_18_PM.png";
+
+const chapters: Chapter[] = [
+  {
+    id: 1,
+    label: "01",
+    name: "Discover",
+    act: "Act I — Think",
+    title: "Everything starts with an idea.",
+    summary:
+      "Before you write code, understand what you are building and why. AI can amplify a clear idea, but it cannot choose a meaningful problem for you.",
+    topics: ["AI & LLMs", "Agents", "Vibe coding", "Prompting"],
+    accent: "#69a9ff",
+    marker: "INPUT",
+  },
+  {
+    id: 2,
+    label: "02",
+    name: "Plan",
+    act: "Act I — Think",
+    title: "A great product begins with a great plan.",
+    summary:
+      "Turn a promising idea into a small, useful first version. Planning gives both people and AI a shared definition of done.",
+    topics: ["MVP", "PRD", "User stories", "Priorities"],
+    accent: "#7fe0c1",
+    marker: "SCOPE",
+  },
+  {
+    id: 3,
+    label: "03",
+    name: "Design",
+    act: "Act II — Define",
+    title: "Make it useful. Make it beautiful.",
+    summary:
+      "Good design is not decoration. It helps the right person understand what to do next, on every screen and every device.",
+    topics: ["UI / UX", "Hierarchy", "Accessibility", "Stitch"],
+    accent: "#ffd27a",
+    marker: "SHAPE",
+  },
+  {
+    id: 4,
+    label: "04",
+    name: "Architect",
+    act: "Act II — Define",
+    title: "Discover what happens behind the screen.",
+    summary:
+      "An application is a conversation between people, interfaces, services, and data. Choose the simplest structure that can serve the real need.",
+    topics: ["Frontend", "APIs", "Data", "Auth"],
+    accent: "#b3a1ff",
+    marker: "SYSTEM",
+  },
+  {
+    id: 5,
+    label: "05",
+    name: "Document",
+    act: "Act III — Prepare",
+    title: "Give AI a blueprint, not a guessing game.",
+    summary:
+      "Documentation is shared memory. It keeps the build coherent when the project grows beyond one conversation.",
+    topics: ["Markdown", "Tasks", "Knowledge", "Phases"],
+    accent: "#f29aab",
+    marker: "MEMORY",
+  },
+  {
+    id: 6,
+    label: "06",
+    name: "Connect",
+    act: "Act III — Prepare",
+    title: "Connect your tools. Empower your agent.",
+    summary:
+      "Context makes an agent useful. Connect approved tools carefully, understand permissions, and never treat a simulation as a live integration.",
+    topics: ["MCP", "Antigravity", "Permissions", "Context"],
+    accent: "#70d6f9",
+    marker: "CONTEXT",
+  },
+  {
+    id: 7,
+    label: "07",
+    name: "Build",
+    act: "Act IV — Execute",
+    title: "Turn imagination into implementation.",
+    summary:
+      "Build one verified phase at a time. Review the plan, test the result, then make the next part real.",
+    topics: ["Implementation", "Iteration", "Storage", "Review"],
+    accent: "#b9ef75",
+    marker: "EXECUTE",
+  },
+  {
+    id: 8,
+    label: "08",
+    name: "Verify",
+    act: "Act IV — Execute",
+    title: "Working isn't the same as working correctly.",
+    summary:
+      "A polished demo is only a starting point. Test the happy path, the edge cases, the small screens, and the moments where things go wrong.",
+    topics: ["Testing", "Errors", "Security", "Quality"],
+    accent: "#ff9f6e",
+    marker: "PROVE",
+  },
+  {
+    id: 9,
+    label: "09",
+    name: "Launch",
+    act: "Act IV — Execute",
+    title: "Your idea is now live.",
+    summary:
+      "Shipping turns a private experiment into something other people can use, question, and improve.",
+    topics: ["Git", "GitHub", "Vercel", "Feedback"],
+    accent: "#72b4ff",
+    marker: "SHIP",
+  },
+];
+
+const events: EventItem[] = [
+  {
+    id: 1,
+    title: "Design Systems Night",
+    category: "Design",
+    date: "Tue, 03 Dec",
+    time: "6:00 PM",
+    location: "Studio 204",
+    description:
+      "Build a visual language that makes your next project feel intentional.",
+    color: "#75a7ff",
+  },
+  {
+    id: 2,
+    title: "AI Builders Meetup",
+    category: "Technology",
+    date: "Wed, 04 Dec",
+    time: "5:30 PM",
+    location: "Innovation Hub",
+    description:
+      "See how students are turning everyday problems into useful prototypes.",
+    color: "#b8ee78",
+  },
+  {
+    id: 3,
+    title: "Open Mic: First Drafts",
+    category: "Culture",
+    date: "Thu, 05 Dec",
+    time: "7:00 PM",
+    location: "The Commons",
+    description:
+      "Share a first idea, a rough demo, or a question with a friendly crowd.",
+    color: "#f0adcc",
+  },
+  {
+    id: 4,
+    title: "Campus Hack Sprint",
+    category: "Technology",
+    date: "Sat, 07 Dec",
+    time: "10:00 AM",
+    location: "Main Lab",
+    description:
+      "A low-pressure day to make something small, strange, and useful.",
+    color: "#7ce0d0",
+  },
+  {
+    id: 5,
+    title: "Film Club: Future Worlds",
+    category: "Arts",
+    date: "Mon, 09 Dec",
+    time: "8:00 PM",
+    location: "Screening Room",
+    description:
+      "A curated evening of films imagining the next version of our world.",
+    color: "#ffcf78",
+  },
+];
+
+const promptFields = [
+  ["Role", "You are a product designer and patient frontend mentor."],
+  [
+    "Context",
+    "Campus announcements are scattered across WhatsApp groups and notice boards.",
+  ],
+  [
+    "Objective",
+    "Create CampusConnect, an event discovery and registration app for college students.",
+  ],
+  [
+    "Requirements",
+    "Include searchable events, category filters, details, registration, and confirmation.",
+  ],
+  [
+    "Constraints",
+    "Keep the first version simple, responsive, accessible, and usable without a backend.",
+  ],
+  [
+    "Output",
+    "Return a short plan, screen list, data model, and implementation phases in Markdown.",
+  ],
+  [
+    "Validation",
+    "Explain how to test search, filters, forms, saved registrations, and mobile layout.",
+  ],
+] as const;
+
+// Resources are shared by the editor and downloads.
+
+const architectureLayers = [
+  "User",
+  "Browser",
+  "Frontend",
+  "API",
+  "Backend",
+  "Database",
+];
+const foundationTopics = [
+  {
+    label: "LLM",
+    title: "A language pattern engine",
+    body: "An LLM generates and interprets language by learning patterns from examples. It can be useful without being automatically correct.",
+  },
+  {
+    label: "AGENT",
+    title: "A model with a job to do",
+    body: "An AI agent combines a model with tools, context, and feedback so it can work through a task instead of only replying once.",
+  },
+  {
+    label: "VIBE CODING",
+    title: "Natural language plus iteration",
+    body: "Vibe coding means describing an outcome, inspecting what appears, and improving it with clear feedback. Human judgment stays in the loop.",
+  },
+  {
+    label: "JUDGMENT",
+    title: "The human quality filter",
+    body: "Ask whether the result is useful, safe, accessible, and true to the problem. Confidence is not evidence.",
+  },
+];
+const stitchSteps = [
+  "Describe the intended screens",
+  "Generate an initial design",
+  "Review the generated screens",
+  "Refine the design system",
+  "Check consistency and accessibility",
+  "Approve the final screens",
+];
+const assessmentQuestions = [
+  ...checkpointQuestions,
+  {
+    question: learning[0][2].question,
+    options: [
+      learning[0][2].answer,
+      "The headline color.",
+      "The number of features.",
+    ],
+    answer: 0,
+    explanation: learning[0][2].answer,
+  },
+  {
+    question: "What gives an AI agent more ability than an ordinary chatbot?",
+    options: [
+      "A louder voice",
+      "Tools, context, and feedback",
+      "A longer prompt only",
+    ],
+    answer: 1,
+    explanation:
+      "An agent can use a model, tools, context, and feedback to work through a task.",
+  },
+  {
+    question: "What is the best definition of an MVP?",
+    options: [
+      "Every feature users might ever want",
+      "The smallest useful version that solves the core problem",
+      "A visual prototype with no user goal",
+    ],
+    answer: 1,
+    explanation:
+      "An MVP is small on purpose: it creates useful value while leaving room to learn.",
+  },
+  {
+    question: "Where should a secret API key live?",
+    options: [
+      "In visible frontend code",
+      "In a screenshot",
+      "In a trusted private environment",
+    ],
+    answer: 2,
+    explanation:
+      "Secrets belong in private server or hosting settings, never in browser code or GitHub.",
+  },
+  {
+    question: "What is evidence that a feature works?",
+    options: [
+      "An agent says it is complete",
+      "A repeatable test produces the expected result",
+      "The screen looks polished",
+    ],
+    answer: 1,
+    explanation:
+      "A claim is not evidence. A repeatable test checks the behavior you actually need.",
+  },
+];
+
+function readNumberArray(key: string): number[] {
+  try {
+    const saved = localStorage.getItem(key);
+    const parsed: unknown = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed)
+      ? [
+          ...new Set(
+            parsed.filter(
+              (value): value is number =>
+                typeof value === "number" &&
+                Number.isInteger(value) &&
+                value >= 1 &&
+                value <= 9,
+            ),
+          ),
+        ]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function readStringArray(key: string): string[] {
+  try {
+    const saved = localStorage.getItem(key);
+    const parsed: unknown = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function downloadText(filename: string, content: string): void {
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(
+    new Blob([content], { type: "text/plain;charset=utf-8" }),
+  );
+  link.href = url;
+  link.download = filename;
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1)
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function makeZip(files: Record<string, string>): Blob {
+  const encoder = new TextEncoder();
+  const locals: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  let count = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBytes = encoder.encode(name);
+    const data = encoder.encode(content);
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length + data.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint16(10, 0, true);
+    localView.setUint16(12, 0, true);
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, data.length, true);
+    localView.setUint32(22, data.length, true);
+    localView.setUint16(26, nameBytes.length, true);
+    localView.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    local.set(data, 30 + nameBytes.length);
+    locals.push(local);
+    const central = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint16(12, 0, true);
+    centralView.setUint16(14, 0, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, data.length, true);
+    centralView.setUint32(24, data.length, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint16(30, 0, true);
+    centralView.setUint16(32, 0, true);
+    centralView.setUint16(34, 0, true);
+    centralView.setUint16(36, 0, true);
+    centralView.setUint32(38, 0, true);
+    centralView.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centrals.push(central);
+    offset += local.length;
+    count += 1;
+  }
+  const centralSize = centrals.reduce((total, item) => total + item.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, count, true);
+  endView.setUint16(10, count, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
+  return new Blob(
+    [...locals, ...centrals, end].map((part) => new Uint8Array(part).buffer),
+    { type: "application/zip" },
+  );
+}
+
+function SectionHeading({
+  chapter,
+  onComplete,
+  complete,
+}: {
+  chapter: Chapter;
+  onComplete: () => void;
+  complete: boolean;
+}) {
+  return (
+    <div className="section-heading">
+      <div className="heading-copy">
+        <div className="eyebrow">
+          <span className="chapter-index">{chapter.label}</span>
+          <span>{chapter.act}</span>
+          <span className="eyebrow-line" />
+          <span>{chapter.marker}</span>
+        </div>
+        <h2>{chapter.title}</h2>
+        <p>{chapter.summary}</p>
+        <div className="topic-row">
+          {chapter.topics.map((topic) => (
+            <span className="topic-pill" key={topic}>
+              {topic}
+            </span>
+          ))}
+        </div>
+      </div>
+      <button
+        className={`complete-button ${complete ? "is-complete" : ""}`}
+        onClick={onComplete}
+      >
+        {complete ? <CheckCircle2 size={17} /> : <CircleHelp size={17} />}
+        {complete ? "Chapter complete" : "Take chapter checkpoint"}
+      </button>
+    </div>
+  );
+}
+
+function UniverseVisual({
+  accent,
+  chapter,
+}: {
+  accent: string;
+  chapter: number;
+}) {
+  return <Scene accent={accent} chapter={chapter} />;
+}
+
+function FoundationPrimer({ onActivity }: { onActivity: () => void }) {
+  const [active, setActive] = useState(0);
+  const topic = foundationTopics[active];
+  return (
+    <div className="primer-panel lab-panel">
+      <div className="panel-kicker">
+        <span>AI, without the jargon</span>
+        <span>Tap a concept</span>
+      </div>
+      <div className="primer-tabs">
+        {foundationTopics.map((item, index) => (
+          <button
+            className={active === index ? "selected" : ""}
+            key={item.label}
+            onClick={() => {
+              setActive(index);
+              onActivity();
+            }}
+          >
+            <span>{item.label}</span>
+            <strong>{item.title}</strong>
+          </button>
+        ))}
+      </div>
+      <div className="primer-explanation">
+        <span className="mini-label">{topic.label}</span>
+        <h3>{topic.title}</h3>
+        <p>{topic.body}</p>
+      </div>
+    </div>
+  );
+}
+
+function StitchWorkflow({ onActivity }: { onActivity: () => void }) {
+  const [active, setActive] = useState(0);
+  return (
+    <div className="stitch-panel lab-panel">
+      <div className="panel-kicker">
+        <span>Google Stitch workflow</span>
+        <span>Illustrative simulation</span>
+      </div>
+      <div className="stitch-steps">
+        {stitchSteps.map((step, index) => (
+          <button
+            className={active === index ? "selected" : ""}
+            key={step}
+            onClick={() => {
+              setActive(index);
+              onActivity();
+            }}
+          >
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            <strong>{step}</strong>
+            <ChevronRight size={14} />
+          </button>
+        ))}
+      </div>
+      <div className="stitch-detail">
+        <span className="mini-label">
+          STEP {String(active + 1).padStart(2, "0")}
+        </span>
+        <strong>{stitchSteps[active]}</strong>
+        <p>
+          {active === 0
+            ? "Describe CampusConnect screens, the audience, and the job each screen must make obvious."
+            : active === 5
+              ? "Approve only after the screens agree with the requirements and pass an accessibility review."
+              : "Treat generated design as a draft to inspect, question, and refine—not as a live integration."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function KnowledgeAssessment({ onComplete }: { onComplete: () => void }) {
+  const [question, setQuestion] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [score, setScore] = useState(0);
+  const [finished, setFinished] = useState(false);
+  const current = assessmentQuestions[question];
+  const choose = (option: number) => {
+    if (selected !== null) return;
+    setSelected(option);
+    if (option === current.answer) setScore(score + 1);
+  };
+  const next = () => {
+    if (question === assessmentQuestions.length - 1) {
+      setFinished(true);
+      onComplete();
+    } else {
+      setQuestion(question + 1);
+      setSelected(null);
+    }
+  };
+  if (finished)
+    return (
+      <div className="assessment-card lab-panel">
+        <span className="mini-label">FINAL KNOWLEDGE CHECK</span>
+        <h3>
+          {score}/{assessmentQuestions.length} concepts locked in.
+        </h3>
+        <p>
+          {score === assessmentQuestions.length
+            ? "You are ready to explain the full journey to someone else."
+            : "Revisit the chapters that raised questions, then try the check again."}
+        </p>
+        <button
+          className="secondary-button"
+          onClick={() => {
+            setQuestion(0);
+            setSelected(null);
+            setScore(0);
+            setFinished(false);
+          }}
+        >
+          <RotateCcw size={15} /> Try again
+        </button>
+      </div>
+    );
+  return (
+    <div className="assessment-card lab-panel">
+      <div className="panel-kicker">
+        <span>Final knowledge check</span>
+        <span>
+          {question + 1}/{assessmentQuestions.length}
+        </span>
+      </div>
+      <h3>{current.question}</h3>
+      <div className="assessment-options">
+        {current.options.map((option, index) => (
+          <button
+            className={
+              selected === index
+                ? index === current.answer
+                  ? "correct"
+                  : "incorrect"
+                : ""
+            }
+            key={option}
+            onClick={() => choose(index)}
+          >
+            {option}
+            {selected === index && (
+              <span>
+                {index === current.answer ? (
+                  <Check size={14} />
+                ) : (
+                  <X size={14} />
+                )}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {selected !== null && (
+        <div
+          className={`assessment-feedback ${selected === current.answer ? "correct" : "incorrect"}`}
+        >
+          <strong>
+            {selected === current.answer ? "Correct." : "Not quite."}
+          </strong>
+          <span>{current.explanation}</span>
+          <button className="primary-button" onClick={next}>
+            {question === assessmentQuestions.length - 1
+              ? "Finish check"
+              : "Next question"}{" "}
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PromptLab({ onActivity }: { onActivity: () => void }) {
+  const [values, setValues] = useSaved<Record<string, string>>(
+    "wtc-prompt",
+    Object.fromEntries(promptFields),
+    isStringRecord,
+  );
+  const [mode, setMode] = useState<"structured" | "weak">("structured");
+  const filled = promptFields.filter(([key]) => values[key]?.trim()).length;
+  const prompt =
+    mode === "weak"
+      ? "Make me a college website."
+      : promptFields.map(([label]) => `${label}: ${values[label]}`).join("\n");
+  return (
+    <div className="lab-grid prompt-lab">
+      <div className="lab-panel prompt-fields">
+        <div className="panel-kicker">
+          <span>Prompt builder</span>
+          <span>{filled}/7 complete</span>
+        </div>
+        <div className="progress-track">
+          <span style={{ width: `${(filled / 7) * 100}%` }} />
+        </div>
+        {promptFields.map(([label]) => (
+          <label className="field-label" key={label}>
+            <span>{label}</span>
+            <textarea
+              value={values[label] || ""}
+              onChange={(event) => {
+                setValues({ ...values, [label]: event.target.value });
+                onActivity();
+              }}
+              rows={2}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="lab-panel prompt-output">
+        <div className="panel-kicker">
+          <span>Prompt preview</span>
+          <button className="text-button" onClick={() => copyText(prompt)}>
+            <Copy size={14} /> Copy
+          </button>
+        </div>
+        <div className="segmented">
+          <button
+            className={mode === "structured" ? "selected" : ""}
+            onClick={() => setMode("structured")}
+          >
+            Structured
+          </button>
+          <button
+            className={mode === "weak" ? "selected" : ""}
+            onClick={() => setMode("weak")}
+          >
+            Weak prompt
+          </button>
+        </div>
+        <div className="hero-actions">
+          <button
+            className="secondary-button"
+            onClick={() => setValues(Object.fromEntries(promptFields))}
+          >
+            Load example
+          </button>
+          <button
+            className="secondary-button"
+            onClick={() =>
+              setValues(
+                Object.fromEntries(promptFields.map(([key]) => [key, ""])),
+              )
+            }
+          >
+            Reset prompt
+          </button>
+        </div>
+        <pre>{prompt}</pre>
+        <div className="callout">
+          <Sparkles size={16} />
+          <span>
+            <strong>Why it works:</strong> context and validation give an agent
+            a target it can check instead of a vibe it has to guess.
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PlanLab({ onActivity }: { onActivity: () => void }) {
+  const [buckets, setBuckets] = useState<Record<string, string[]>>({
+    "Must Have": [
+      "Event listing",
+      "Search",
+      "Category filters",
+      "Registration",
+    ],
+    "Should Have": ["Dark mode"],
+    "Could Have": ["Student profiles"],
+    "Won't Have Yet": [
+      "AI recommendations",
+      "Payment gateway",
+      "Push notifications",
+    ],
+  });
+  const [journeyStep, setJourneyStep] = useState(0);
+  const journey = [
+    "Open CampusConnect",
+    "Browse events",
+    "Filter events",
+    "View details",
+    "Register",
+    "Receive confirmation",
+  ];
+  const move = (feature: string, from: string, to: string) => {
+    setBuckets({
+      ...buckets,
+      [from]: buckets[from].filter((item) => item !== feature),
+      [to]: [...buckets[to], feature],
+    });
+    onActivity();
+  };
+  return (
+    <div className="plan-lab">
+      <div className="lab-panel">
+        <div className="panel-kicker">
+          <span>Feature prioritizer</span>
+          <span>Drag features, or use their labeled move buttons</span>
+        </div>
+        <div className="priority-board">
+          {Object.entries(buckets).map(([bucket, items]) => (
+            <div
+              className="priority-column"
+              key={bucket}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const feature = e.dataTransfer.getData("text/plain");
+                const from = Object.keys(buckets).find((key) =>
+                  buckets[key].includes(feature),
+                );
+                if (from && from !== bucket) move(feature, from, bucket);
+              }}
+            >
+              <div className="priority-title">
+                <span>{bucket}</span>
+                <span>{items.length.toString().padStart(2, "0")}</span>
+              </div>
+              {items.map((feature) => (
+                <div
+                  className="feature-item"
+                  key={feature}
+                  draggable
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData("text/plain", feature)
+                  }
+                >
+                  <span>{feature}</span>
+                  <div>
+                    {Object.keys(buckets)
+                      .filter((key) => key !== bucket)
+                      .map((key) => (
+                        <button
+                          aria-label={`Move ${feature} to ${key}`}
+                          title={`Move to ${key}`}
+                          key={key}
+                          onClick={() => move(feature, bucket, key)}
+                        >
+                          <span className="sr-only">Move to </span>
+                          {key}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <p className="lab-help">
+          Keep the four core discovery and registration features in Must Have.
+          Payments and recommendations can wait; extra scope means extra
+          testing.
+        </p>
+      </div>
+      <div className="lab-panel journey-panel">
+        <div className="panel-kicker">
+          <span>User journey</span>
+          <span>
+            {journeyStep + 1} / {journey.length}
+          </span>
+        </div>
+        <div className="journey-track">
+          {journey.map((step, index) => (
+            <button
+              key={step}
+              className={`journey-step ${index === journeyStep ? "active" : ""} ${index < journeyStep ? "done" : ""}`}
+              onClick={() => {
+                setJourneyStep(index);
+                onActivity();
+              }}
+            >
+              <span>{(index + 1).toString().padStart(2, "0")}</span>
+              {step}
+            </button>
+          ))}
+        </div>
+        <div className="journey-detail">
+          <span className="mini-label">STUDENT MOMENT</span>
+          <strong>{journey[journeyStep]}</strong>
+          <p>
+            {journeyStep === 0
+              ? "The first screen makes the purpose obvious."
+              : journeyStep === 5
+                ? "The product closes the loop with a clear, reassuring result."
+                : "Every step answers one question and creates a reason to continue."}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DesignLab() {
+  return <DesignBench events={events} />;
+}
+
+function ArchitectureLab({ onActivity }: { onActivity: () => void }) {
+  const [mode, setMode] = useState<"simple" | "real">("simple");
+  const [active, setActive] = useState("Browser");
+  const [response, setResponse] = useState("");
+  return (
+    <div className="architecture-lab">
+      <div className="lab-panel architecture-panel">
+        <div className="panel-kicker">
+          <span>Architecture simulator</span>
+          <div className="segmented">
+            <button
+              className={mode === "simple" ? "selected" : ""}
+              onClick={() => {
+                setMode("simple");
+                onActivity();
+              }}
+            >
+              Workshop demo
+            </button>
+            <button
+              className={mode === "real" ? "selected" : ""}
+              onClick={() => {
+                setMode("real");
+                onActivity();
+              }}
+            >
+              Multi-user product
+            </button>
+          </div>
+        </div>
+        <div className="architecture-stack">
+          {(mode === "simple"
+            ? ["Browser", "React application", "localStorage"]
+            : architectureLayers
+          ).map((layer, index) => (
+            <button
+              className={`architecture-layer ${active === layer ? "active" : ""}`}
+              key={layer}
+              onClick={() => {
+                setActive(layer);
+                onActivity();
+              }}
+            >
+              <span className="layer-number">0{index + 1}</span>
+              <strong>{layer}</strong>
+              <small>
+                {layer === "localStorage"
+                  ? "Saved on this device"
+                  : layer === "Database"
+                    ? "Shared source of truth"
+                    : layer === "API"
+                      ? "Rules at the boundary"
+                      : "A layer with one job"}
+              </small>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="lab-panel api-panel">
+        <div className="panel-kicker">
+          <span>API request / response</span>
+          <span className="simulation-tag">SIMULATION</span>
+        </div>
+        <div className="request-line">
+          <span>GET</span>
+          <code>/api/events?category=Technology</code>
+          <button
+            className="send-button"
+            onClick={() => {
+              setResponse(
+                JSON.stringify(
+                  {
+                    ok: true,
+                    data: events
+                      .filter((event) => event.category === "Technology")
+                      .map(({ title, date, location }) => ({
+                        title,
+                        date,
+                        location,
+                      })),
+                  },
+                  null,
+                  2,
+                ),
+              );
+              onActivity();
+            }}
+          >
+            <Send size={14} /> Send request
+          </button>
+        </div>
+        <p className="architecture-description" aria-live="polite">
+          {
+            (
+              {
+                User: "A person finding and registering for an event.",
+                Browser: "Runs the interface and sends requests.",
+                Frontend: "The React interface that the student sees and uses.",
+                API: "The contract for requests and responses.",
+                Backend:
+                  "Trusted server logic that validates shared operations.",
+                Database: "Shared structured data across users and devices.",
+                "React application":
+                  "Components and state implement the workshop interaction.",
+                localStorage:
+                  "Strings saved on this browser only. They can be cleared and are not shared.",
+              } as Record<string, string>
+            )[active]
+          }
+        </p>
+        <pre className="api-response">
+          {response || "// Press “Send request” to inspect a sample response."}
+        </pre>
+      </div>
+    </div>
+  );
+}
+
+function DocumentLab() {
+  return <DocumentEditor download={downloadText} />;
+}
+
+function ConnectLab() {
+  return <ConnectionGuide />;
+}
+
+function BuildLab({
+  registrations,
+  setRegistrations,
+}: {
+  registrations: string[];
+  setRegistrations: (value: string[]) => void;
+  onActivity: () => void;
+}) {
+  return (
+    <BuildSimulator
+      events={events}
+      registrations={registrations}
+      setRegistrations={setRegistrations}
+    />
+  );
+}
+
+function VerifyLab() {
+  return <BugHunt />;
+}
+
+function LaunchLab() {
+  return <LaunchWalkthrough />;
+}
+
+function ChapterLab({
+  chapter,
+  onActivity,
+  registrations,
+  setRegistrations,
+}: {
+  chapter: number;
+  onActivity: () => void;
+  registrations: string[];
+  setRegistrations: (value: string[]) => void;
+}) {
+  if (chapter === 1)
+    return (
+      <>
+        <FoundationPrimer onActivity={onActivity} />
+        <PromptLab onActivity={onActivity} />
+        <ProblemDiscovery />
+        <div className="idea-strip">
+          <Lightbulb size={18} />
+          <span>
+            <strong>CampusConnect problem statement:</strong> Students miss
+            college events because announcements are scattered. A single
+            searchable place can turn noise into a next step.
+          </span>
+        </div>
+      </>
+    );
+  if (chapter === 2)
+    return (
+      <>
+        <PlanLab onActivity={onActivity} />
+        <DocumentEditor download={downloadText} />
+      </>
+    );
+  if (chapter === 3)
+    return (
+      <>
+        <DesignLab />
+        <StitchWorkflow onActivity={onActivity} />
+        <StitchLinks />
+      </>
+    );
+  if (chapter === 4) return <ArchitectureLab onActivity={onActivity} />;
+  if (chapter === 5) return <DocumentLab />;
+  if (chapter === 6) return <ConnectLab />;
+  if (chapter === 7)
+    return (
+      <BuildLab
+        registrations={registrations}
+        setRegistrations={setRegistrations}
+        onActivity={onActivity}
+      />
+    );
+  if (chapter === 8) return <VerifyLab />;
+  return <LaunchLab />;
+}
+
+function PresentationView({
+  onClose,
+  registrations,
+  setRegistrations,
+}: {
+  onClose: () => void;
+  registrations: string[];
+  setRegistrations: (value: string[]) => void;
+}) {
+  return (
+    <PresentationDeck
+      chapters={chapters}
+      onClose={onClose}
+      renderDemo={(chapter) => (
+        <ChapterLab
+          chapter={chapter}
+          onActivity={() => undefined}
+          registrations={registrations}
+          setRegistrations={setRegistrations}
+        />
+      )}
+    />
+  );
+}
+
+function App() {
+  useOverlayAccessibility();
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [intro, setIntro] = useState(
+    () =>
+      !location.hash.startsWith("#slide=") &&
+      !location.hash.startsWith("#chapter=") &&
+      !location.search.includes("presenter=") &&
+      !readStored(
+        "wtc-started",
+        false,
+        (v): v is boolean => typeof v === "boolean",
+      ),
+  );
+  const [activeChapter, setActiveChapter] = useState(1);
+  const [completed, setCompleted] = useState<number[]>(() =>
+    readNumberArray("wtc-completed"),
+  );
+  const [registrations, setRegistrations] = useState<string[]>(() =>
+    readStringArray("wtc-registrations"),
+  );
+  const [presentation, setPresentation] = useState(
+    () =>
+      location.hash.startsWith("#slide=") ||
+      location.hash.startsWith("#chapter=") ||
+      location.search.includes("presenter="),
+  );
+  const [palette, setPalette] = useState(false);
+  const [resourceHub, setResourceHub] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  useEffect(() => {
+    const followLink = () => {
+      if (
+        location.hash.startsWith("#slide=") ||
+        location.hash.startsWith("#chapter=")
+      ) {
+        setIntro(false);
+        setPresentation(true);
+      }
+    };
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, []);
+  const chapterRefs = useRef<Record<number, HTMLElement | null>>({});
+  const progress = Math.round((completed.length / chapters.length) * 100);
+
+  useEffect(() => {
+    saveStored("wtc-completed", completed);
+  }, [completed]);
+  useEffect(() => {
+    saveStored("wtc-registrations", registrations);
+  }, [registrations]);
+  useEffect(() => {
+    const handler = () => {
+      const viewport = window.innerHeight * 0.45;
+      let visible = activeChapter;
+      chapters.forEach((chapter) => {
+        const node = chapterRefs.current[chapter.id];
+        if (node && node.getBoundingClientRect().top < viewport)
+          visible = chapter.id;
+      });
+      setActiveChapter(visible);
+    };
+    window.addEventListener("scroll", handler, { passive: true });
+    handler();
+    return () => window.removeEventListener("scroll", handler);
+  }, [activeChapter]);
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPalette(true);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  const goToChapter = (id: number) => {
+    chapterRefs.current[id]?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+    setActiveChapter(id);
+    setMobileNav(false);
+  };
+  const markActivity = (chapter: number) => {
+    setCompleted((current) =>
+      current.includes(chapter) ? current : [...current, chapter],
+    );
+  };
+  const start = () => {
+    saveStored("wtc-started", true);
+    setIntro(false);
+    window.setTimeout(() => goToChapter(1), 80);
+  };
+  const reset = () => {
+    setCompleted([]);
+    setRegistrations([]);
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("wtc-"))
+        .forEach((key) => localStorage.removeItem(key));
+    } catch {
+      /* state still resets */
+    }
+    location.hash = "";
+    location.reload();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const downloadAll = () => {
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(
+      makeZip({
+        ...documents,
+        ...readStored("wtc-document-edits", {}, isStringRecord),
+      }),
+    );
+    link.href = url;
+    link.download = "what-the-code-resources.zip";
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  if (intro)
+    return (
+      <div className="intro-screen">
+        <div className="intro-noise" />
+        <div className="intro-top">
+          <span className="mono-label">DEVELOPER'S CLUB / WORKSHOP 001</span>
+          <button className="skip-button" onClick={start}>
+            Skip intro <ArrowRight size={15} />
+          </button>
+        </div>
+        <div className="intro-visual">
+          <div className="intro-grid" />
+          <div className="intro-orbit orbit-a" />
+          <div className="intro-orbit orbit-b" />
+          <div className="intro-core">
+            <img src={logoPath} alt="Developer's Club logo" />
+            <div className="core-data">
+              9 STAGES <span>•</span> 1 PROJECT <span>•</span> INFINITE
+              POSSIBILITIES
+            </div>
+          </div>
+          <div className="intro-node intro-node-a">AI / AGENTS</div>
+          <div className="intro-node intro-node-b">IDEA / 01</div>
+          <div className="intro-node intro-node-c">SHIP / 09</div>
+        </div>
+        <div className="intro-content">
+          <div className="intro-kicker">
+            <span className="live-dot" /> INTERACTIVE LEARNING EXPERIENCE
+          </div>
+          <h1>
+            WHAT
+            <br />
+            <em>THE CODE?!</em>
+          </h1>
+          <p className="intro-subtitle">
+            You bring the idea. AI helps you build it.
+          </p>
+          <p className="intro-support">
+            No coding experience. No limits on imagination.
+          </p>
+          <div className="intro-actions">
+            <button className="primary-button" onClick={start}>
+              <Play size={16} fill="currentColor" /> Start the journey
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => {
+                saveStored("wtc-started", true);
+                setIntro(false);
+                setPresentation(true);
+              }}
+            >
+              <Presentation size={16} /> Presentation mode
+            </button>
+          </div>
+          <div className="intro-tagline">
+            IDEA <span>→</span> DESIGN <span>→</span> CODE <span>→</span> LAUNCH
+          </div>
+        </div>
+        <div className="intro-footer">
+          <span>FROM ZERO TO SHIPPED</span>
+          <span>
+            SCROLL TO EXPLORE <ArrowDown size={14} />
+          </span>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className={`app-shell ${presentation ? "is-presenting" : ""}`}>
+      <Notice />
+      <a className="skip-link" href="#chapter-1">
+        Skip to workshop content
+      </a>
+      <header className="topbar">
+        <ReadingProgress />
+        <button
+          className="brand"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        >
+          <img src={logoPath} alt="Developer's Club" />
+          <span>
+            <strong>WHAT THE CODE?!</strong>
+            <small>FROM ZERO TO SHIPPED</small>
+          </span>
+        </button>
+        <div className="topbar-center">
+          <span className="progress-label">JOURNEY PROGRESS</span>
+          <div className="progress-track">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <strong>{progress}%</strong>
+        </div>
+        <div className="topbar-actions">
+          <button className="command-button" onClick={() => setPalette(true)}>
+            <Command size={14} /> <span>Explore</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button
+            className="header-present"
+            onClick={() => setPresentation(true)}
+          >
+            <Presentation size={15} /> Present
+          </button>
+          <button
+            aria-label="Toggle chapter navigation"
+            aria-expanded={mobileNav}
+            className="mobile-menu"
+            onClick={() => setMobileNav(!mobileNav)}
+          >
+            <Menu size={19} />
+          </button>
+        </div>
+      </header>
+      <aside className={`chapter-nav ${mobileNav ? "open" : ""}`}>
+        <div className="nav-header">
+          <span className="mono-label">THE JOURNEY</span>
+          <button onClick={() => setMobileNav(false)}>
+            <X size={17} />
+          </button>
+        </div>
+        <div className="act-label">ACT I — THINK</div>
+        {chapters.slice(0, 2).map((chapter) => (
+          <button
+            className={`nav-item ${activeChapter === chapter.id ? "active" : ""}`}
+            key={chapter.id}
+            onClick={() => goToChapter(chapter.id)}
+          >
+            <span>{chapter.label}</span>
+            <strong>{chapter.name}</strong>
+            {completed.includes(chapter.id) && <Check size={14} />}
+          </button>
+        ))}
+        <div className="act-label">ACT II — DEFINE</div>
+        {chapters.slice(2, 4).map((chapter) => (
+          <button
+            className={`nav-item ${activeChapter === chapter.id ? "active" : ""}`}
+            key={chapter.id}
+            onClick={() => goToChapter(chapter.id)}
+          >
+            <span>{chapter.label}</span>
+            <strong>{chapter.name}</strong>
+            {completed.includes(chapter.id) && <Check size={14} />}
+          </button>
+        ))}
+        <div className="act-label">ACT III — PREPARE</div>
+        {chapters.slice(4, 6).map((chapter) => (
+          <button
+            className={`nav-item ${activeChapter === chapter.id ? "active" : ""}`}
+            key={chapter.id}
+            onClick={() => goToChapter(chapter.id)}
+          >
+            <span>{chapter.label}</span>
+            <strong>{chapter.name}</strong>
+            {completed.includes(chapter.id) && <Check size={14} />}
+          </button>
+        ))}
+        <div className="act-label">ACT IV — EXECUTE</div>
+        {chapters.slice(6).map((chapter) => (
+          <button
+            className={`nav-item ${activeChapter === chapter.id ? "active" : ""}`}
+            key={chapter.id}
+            onClick={() => goToChapter(chapter.id)}
+          >
+            <span>{chapter.label}</span>
+            <strong>{chapter.name}</strong>
+            {completed.includes(chapter.id) && <Check size={14} />}
+          </button>
+        ))}
+        <div className="nav-bottom">
+          <button onClick={() => setResourceHub(true)}>
+            <Download size={15} /> Resource hub
+          </button>
+          <button onClick={reset}>
+            <RotateCcw size={15} /> Reset progress
+          </button>
+        </div>
+      </aside>
+      <main className="main-content" id="main-content">
+        <section className="hero-section">
+          <div className="hero-copy">
+            <div className="eyebrow">
+              <span className="live-dot" /> INTERACTIVE WORKSHOP{" "}
+              <span className="eyebrow-line" /> 2026
+            </div>
+            <h1>
+              Think it.
+              <br />
+              <span>Prompt it.</span>
+              <br />
+              Ship it.
+            </h1>
+            <p>
+              Software is not a secret language. It is a way to turn clear
+              thinking into something other people can use.
+            </p>
+            <div className="hero-actions">
+              <button
+                className="primary-button"
+                onClick={() => goToChapter(activeChapter)}
+              >
+                <MousePointer2 size={16} /> Continue journey
+              </button>
+              <button
+                className="text-button large"
+                onClick={() => setPresentation(true)}
+              >
+                <Presentation size={16} /> Open presentation mode
+              </button>
+            </div>
+            <div className="hero-metrics">
+              <div>
+                <strong>09</strong>
+                <span>stages</span>
+              </div>
+              <div>
+                <strong>01</strong>
+                <span>real project</span>
+              </div>
+              <div>
+                <strong>∞</strong>
+                <span>possibilities</span>
+              </div>
+            </div>
+          </div>
+          <div className="hero-universe">
+            <UniverseVisual accent="#6b9fff" chapter={activeChapter} />
+            <div className="hero-caption">
+              <span>CURSOR-REACTIVE SYSTEM</span>
+              <span>LOCAL / NO ACCOUNT REQUIRED</span>
+            </div>
+          </div>
+        </section>
+        <div className="marquee">
+          <span>FROM ZERO TO SHIPPED</span>
+          <span>IDEA → DESIGN → CODE → LAUNCH</span>
+          <span>FROM ZERO TO SHIPPED</span>
+          <span>IDEA → DESIGN → CODE → LAUNCH</span>
+        </div>
+        {chapters.map((chapter) => (
+          <section
+            className={`chapter-section chapter-${chapter.id}`}
+            id={`chapter-${chapter.id}`}
+            ref={(node) => {
+              chapterRefs.current[chapter.id] = node;
+            }}
+            key={chapter.id}
+          >
+            {chapter.id === 7 && (
+              <div className="execution-banner">
+                <span>Act IV / Execute</span>
+                <h2>
+                  Enough planning.
+                  <br />
+                  Let’s build.
+                </h2>
+              </div>
+            )}
+            <div className="section-number">{chapter.label}</div>
+            <SectionHeading
+              chapter={chapter}
+              complete={completed.includes(chapter.id)}
+              onComplete={() =>
+                document
+                  .querySelector(`#chapter-${chapter.id} .checkpoint`)
+                  ?.scrollIntoView({ block: "center" })
+              }
+            />
+            <LessonReader chapter={chapter.id} />
+            <UniverseVisual accent={chapter.accent} chapter={chapter.id} />
+            <ChapterLab
+              chapter={chapter.id}
+              onActivity={() => undefined}
+              registrations={registrations}
+              setRegistrations={setRegistrations}
+            />
+            <Checkpoint
+              chapter={chapter.id}
+              complete={completed.includes(chapter.id)}
+              onComplete={() => markActivity(chapter.id)}
+            />
+            <div className="chapter-next">
+              <button
+                disabled={chapter.id === 1}
+                onClick={() => goToChapter(chapter.id - 1)}
+              >
+                Previous chapter
+              </button>
+              <span>
+                {chapter.id < 9
+                  ? `NEXT / ${chapters[chapter.id].label} ${chapters[chapter.id].name.toUpperCase()}`
+                  : "THE FINISH LINE"}
+              </span>
+              <button
+                aria-label={
+                  chapter.id < 9 ? "Next chapter" : "Open workshop resources"
+                }
+                onClick={() =>
+                  chapter.id < 9
+                    ? goToChapter(chapter.id + 1)
+                    : setResourceHub(true)
+                }
+              >
+                {chapter.id < 9 ? (
+                  <ArrowDown size={16} />
+                ) : (
+                  <Download size={16} />
+                )}
+              </button>
+            </div>
+          </section>
+        ))}
+        <AgentInstruction
+          download={() => downloadText("AGENTS.md", agentInstruction)}
+        />
+        <section className="finale-section">
+          <div className="finale-orbit" />
+          <div className="eyebrow">
+            <span className="live-dot" />{" "}
+            {progress === 100
+              ? "ALL CHECKPOINTS PASSED"
+              : `${completed.length} OF 9 CHECKPOINTS PASSED`}
+          </div>
+          <h2>
+            You just went
+            <br />
+            <em>from zero to shipped.</em>
+          </h2>
+          <p>
+            You do not need to know everything to start building. You need
+            curiosity, clear thinking, and the willingness to learn.
+          </p>
+          <div className="milestone-row">
+            {chapters.map((chapter) => (
+              <button
+                className={completed.includes(chapter.id) ? "done" : ""}
+                key={chapter.id}
+                onClick={() => goToChapter(chapter.id)}
+              >
+                <span>
+                  {completed.includes(chapter.id) ? (
+                    <Check size={13} />
+                  ) : (
+                    chapter.label
+                  )}
+                </span>
+                <small>{chapter.name}</small>
+              </button>
+            ))}
+          </div>
+          <KnowledgeAssessment
+            onComplete={() =>
+              notify("Assessment finished. Revisit any concepts you missed.")
+            }
+          />
+          <div className="finale-actions">
+            <button className="primary-button" onClick={() => goToChapter(1)}>
+              <ArrowUpRight size={16} /> Revisit chapters
+            </button>
+            <button
+              className="secondary-button"
+              onClick={() => setResourceHub(true)}
+            >
+              <Download size={16} /> Download resources
+            </button>
+            <button
+              className="text-button"
+              onClick={() => copyText(documents["AGENTS.md"])}
+            >
+              <Copy size={15} /> Copy agent instruction
+            </button>
+          </div>
+          <div className="hero-actions">
+            <button
+              className="secondary-button"
+              onClick={() => {
+                goToChapter(7);
+                document
+                  .querySelector("#chapter-7 .campus-demo")
+                  ?.scrollIntoView();
+              }}
+            >
+              Open CampusConnect demo
+            </button>
+            <button className="text-button" onClick={reset}>
+              Restart journey
+            </button>
+          </div>
+          <img
+            src={logoPath}
+            alt="Developer's Club logo"
+            className="finale-logo"
+          />
+        </section>
+      </main>
+      <button
+        aria-label="Scroll to top"
+        className="scroll-top"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      >
+        <ArrowUp size={16} />
+      </button>
+      {palette && (
+        <div className="palette-backdrop" onClick={() => setPalette(false)}>
+          <div
+            className="command-palette"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search chapters and glossary"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="palette-search">
+              <Search size={17} />
+              <input
+                autoFocus
+                aria-label="Search chapters and glossary"
+                placeholder="Search chapters, concepts, resources..."
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+              />
+              <button
+                data-close
+                aria-label="Close search"
+                onClick={() => setPalette(false)}
+              >
+                Esc
+              </button>
+            </div>
+            <div className="palette-list">
+              {glossary
+                .filter(
+                  (item) =>
+                    paletteQuery &&
+                    `${item.term} ${item.definition}`
+                      .toLowerCase()
+                      .includes(paletteQuery.toLowerCase()),
+                )
+                .map((item) => (
+                  <div className="glossary-entry" key={item.term}>
+                    <strong>{item.term}</strong>
+                    <p>{item.definition}</p>
+                  </div>
+                ))}
+              {chapters
+                .filter((chapter) =>
+                  `${chapter.name} ${chapter.topics.join(" ")}`
+                    .toLowerCase()
+                    .includes(paletteQuery.toLowerCase()),
+                )
+                .map((chapter) => (
+                  <button
+                    key={chapter.id}
+                    onClick={() => {
+                      setPalette(false);
+                      goToChapter(chapter.id);
+                    }}
+                  >
+                    <span>{chapter.label}</span>
+                    <strong>{chapter.name}</strong>
+                    <ArrowRight size={15} />
+                  </button>
+                ))}
+              <button
+                onClick={() => {
+                  setPalette(false);
+                  setResourceHub(true);
+                }}
+              >
+                <Download size={15} />
+                <strong>Open resource hub</strong>
+                <ArrowRight size={15} />
+              </button>
+              <button
+                onClick={() => {
+                  setPalette(false);
+                  setPresentation(true);
+                }}
+              >
+                <Presentation size={15} />
+                <strong>Start presentation mode</strong>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {resourceHub && (
+        <div className="modal-backdrop" onClick={() => setResourceHub(false)}>
+          <div
+            className="resource-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workshop resource hub"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-heading">
+              <div>
+                <span className="mini-label">WORKSHOP RESOURCE HUB</span>
+                <h3>Take the system with you.</h3>
+              </div>
+              <button
+                aria-label="Close resource hub"
+                className="modal-close"
+                onClick={() => setResourceHub(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p>
+              Every resource is generated from the CampusConnect workshop
+              example and ready to read, copy, or download.
+            </p>
+            <div className="resource-list">
+              {Object.keys(documents).map((file) => (
+                <div className="resource-row" key={file}>
+                  <FileText size={16} />
+                  <strong>{file}</strong>
+                  <button
+                    onClick={() =>
+                      downloadText(
+                        file,
+                        readStored("wtc-document-edits", {}, isStringRecord)[
+                          file
+                        ] ?? documents[file],
+                      )
+                    }
+                  >
+                    <Download size={14} /> Download
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button className="primary-button wide" onClick={downloadAll}>
+              <Download size={16} /> Download all resources (.zip)
+            </button>
+          </div>
+        </div>
+      )}
+      {presentation && (
+        <PresentationView
+          registrations={registrations}
+          setRegistrations={setRegistrations}
+          onClose={() => setPresentation(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
